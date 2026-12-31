@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #FBF9F5;
+  --color-surface: #F3EFE8;
+  --color-rule: #DDD7CB;
+  --color-rule-strong: #C2BAA9;
+  --color-ink: #1C1917;
+  --color-ink-muted: #5C564E;
+  --color-ink-subtle: #787166;
+
+  --color-homicide: #141413;
+  --color-demo: #1D4E89;
+  --color-hiv: #C2591A;
+  --color-covid: #A6262C;
+  --color-full: #5B3782;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure Recharts focus outlines remain tasteful while preserving keyboard accessibility */
+.recharts-wrapper:focus {
+  outline: none;
+}
+
+.recharts-surface {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
