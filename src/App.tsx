@@ -1,29 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  BUNDLED_DATASETS,
-  JURISDICTION_ORDER,
-} from './data/datasets';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BUNDLED_DATASETS, JURISDICTION_ORDER } from './data/datasets';
 import {
   DataPoint,
   JurisdictionDataset,
   JurisdictionId,
   NestedModelComparison,
-  PredictorKey,
 } from './types/data';
-import {
-  computeMeanBaseline,
-  computeNestedComparison,
-  fitInteractiveModel,
-  formatYearRanges,
-} from './lib/statistics';
-import { VarianceAndControls } from './components/VarianceAndControls';
-import { HomicideCharts } from './components/HomicideCharts';
-import { ExplanatoryMechanisms } from './components/ExplanatoryMechanisms';
-import { EssayNarrative } from './components/EssayNarrative';
-import { StateComparison } from './components/StateComparison';
-import { DataImportModal } from './components/DataImportModal';
+import { computeNestedComparison, formatYearRanges } from './lib/statistics';
+import { computeVietnamModelSuite } from './lib/vietnamStats';
+import { buildCumulativeSuite, CumulativeSuite } from './lib/cumulativeModels';
+import { ProgressiveLayeredChart } from './components/ProgressiveLayeredChart';
+import { VietnamDetails } from './components/VietnamDetails';
+import { ResearchAppendix } from './components/ResearchAppendix';
 
 const STORAGE_KEY = 'social_tectonics_imported_datasets_v1';
+
+function computeSharedHomicideMax(data: DataPoint[]): number {
+  let maxVal = 0;
+  for (const row of data) {
+    if (row.homicideRate !== null && Number.isFinite(row.homicideRate)) {
+      if (row.homicideRate > maxVal) maxVal = row.homicideRate;
+    }
+  }
+  if (maxVal <= 0) return 12;
+  return Math.max(12, Math.ceil((maxVal * 1.16) / 2) * 2);
+}
 
 function loadInitialDatasets(): Record<JurisdictionId, JurisdictionDataset> {
   const base: Record<JurisdictionId, JurisdictionDataset> = {
@@ -63,36 +64,49 @@ function loadInitialDatasets(): Record<JurisdictionId, JurisdictionDataset> {
   return base;
 }
 
+/** Gentle viewport-based entrance animation for each progressive layer */
+function RevealBlock({
+  children,
+  immediate = false,
+}: {
+  children: React.ReactNode;
+  immediate?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(immediate);
+
+  useEffect(() => {
+    if (immediate) return;
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1, rootMargin: '0px 0px -40px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [immediate]);
+
+  return (
+    <div ref={ref} className={`section-reveal ${visible ? 'is-visible' : ''}`}>
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   const [datasets, setDatasets] = useState<Record<JurisdictionId, JurisdictionDataset>>(
     loadInitialDatasets
   );
   const [selectedId, setSelectedId] = useState<JurisdictionId>('us');
-  const [activePredictors, setActivePredictors] = useState<Record<PredictorKey, boolean>>({
-    youngMen: true,
-    hiv: true,
-    covid: true,
-  });
-  const [importModalOpen, setImportModalOpen] = useState(false);
-  const [importTarget, setImportTarget] = useState<JurisdictionId>('ca');
-  const [readingProgress, setReadingProgress] = useState(0);
+  const [selectedYear, setSelectedYear] = useState<number>(1995);
+  const [appendixOpen, setAppendixOpen] = useState(false);
 
-  // Subtle reading progress bar along header hairline
-  useEffect(() => {
-    const onScroll = () => {
-      const docHeight =
-        document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight <= 0) {
-        setReadingProgress(0);
-        return;
-      }
-      setReadingProgress(Math.min(1, Math.max(0, window.scrollY / docHeight)));
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Recompute independent nested OLS models for every jurisdiction
   const comparisons = useMemo<Record<JurisdictionId, NestedModelComparison>>(
     () => ({
       us: computeNestedComparison(datasets.us.data),
@@ -103,51 +117,43 @@ export default function App() {
     [datasets]
   );
 
-  const activeDataset = datasets[selectedId];
-  const activeComparison = comparisons[selectedId];
-
-  const activePredictorList = useMemo(() => {
-    const list: PredictorKey[] = [];
-    if (activePredictors.youngMen) list.push('youngMen');
-    if (activePredictors.hiv) list.push('hiv');
-    if (activePredictors.covid) list.push('covid');
-    return list;
-  }, [activePredictors]);
-
-  const interactiveModel = useMemo(
-    () =>
-      fitInteractiveModel(
-        activeDataset.data,
-        activePredictorList,
-        activeComparison.commonSampleYears
-      ),
-    [activeDataset.data, activePredictorList, activeComparison.commonSampleYears]
+  const vietnamSuite = useMemo(
+    () => computeVietnamModelSuite(datasets.us.data, comparisons.us.commonSampleYears),
+    [datasets.us.data, comparisons.us.commonSampleYears]
   );
 
-  const meanBaseline = useMemo(
-    () =>
-      computeMeanBaseline(
-        activeDataset.data,
-        activeComparison.commonSampleYears
-      ),
-    [activeDataset.data, activeComparison.commonSampleYears]
+  const cumulativeSuites = useMemo<Record<JurisdictionId, CumulativeSuite>>(
+    () => ({
+      us: buildCumulativeSuite('us', datasets.us.data, vietnamSuite.rows),
+      ca: buildCumulativeSuite('ca', datasets.ca.data, []),
+      ny: buildCumulativeSuite('ny', datasets.ny.data, []),
+      tx: buildCumulativeSuite('tx', datasets.tx.data, []),
+    }),
+    [datasets, vietnamSuite.rows]
+  );
+
+  const activeDataset = datasets[selectedId];
+  const activeSuite = cumulativeSuites[selectedId];
+
+  // Shared primary homicide axis across all 5 progressive charts for visual continuity
+  const sharedHomDomainMax = useMemo(
+    () => computeSharedHomicideMax(activeDataset.data),
+    [activeDataset.data]
   );
 
   const persistImports = (next: Record<JurisdictionId, JurisdictionDataset>) => {
     try {
       const toSave: Partial<Record<JurisdictionId, DataPoint[]>> = {};
       for (const id of JURISDICTION_ORDER) {
-        if (next[id].isImported) {
-          toSave[id] = next[id].data;
-        }
+        if (next[id].isImported) toSave[id] = next[id].data;
       }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors
     }
   };
 
-  const handleImportDataset = (id: JurisdictionId, rows: DataPoint[]) => {
+  const handleImport = (id: JurisdictionId, rows: DataPoint[]) => {
     setDatasets((prev) => {
       const completeYears = rows
         .filter(
@@ -174,220 +180,248 @@ export default function App() {
     setSelectedId(id);
   };
 
-  const handleResetDataset = (id: JurisdictionId) => {
+  const handleReset = (id: JurisdictionId) => {
     setDatasets((prev) => {
-      const next = {
-        ...prev,
-        [id]: BUNDLED_DATASETS[id],
-      };
+      const next = { ...prev, [id]: BUNDLED_DATASETS[id] };
       persistImports(next);
       return next;
     });
   };
 
-  const openImportFor = (id: JurisdictionId) => {
-    setImportTarget(id);
-    setImportModalOpen(true);
-  };
-
-  const togglePredictor = (key: PredictorKey) => {
-    setActivePredictors((prev) => ({ ...prev, [key]: !prev[key] }));
+  const openAppendixForImport = () => {
+    setAppendixOpen(true);
+    window.setTimeout(() => {
+      document
+        .getElementById('research-appendix')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   return (
-    <div className="min-h-screen bg-[#FBF9F5] text-[#1C1917] flex flex-col">
-      {/* Top Bar — Strict 3-zone single-row contract */}
-      <header className="sticky top-0 z-40 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-[#DDD7CB]">
-        <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-8">
-          {/* Zone 1: Single text wordmark */}
-          <a
-            href="#top"
-            className="font-serif text-lg font-medium tracking-tight text-[#1C1917] whitespace-nowrap shrink-0"
-          >
-            Social Tectonics
-          </a>
+    <div className="min-h-screen bg-[#FBF9F5] text-[#1C1917]">
+      <main className="max-w-[780px] mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-16">
+        {/* Minimal Masthead & Geographic Selector */}
+        <header className="space-y-4 pb-8 border-b border-[#E5DFD5]">
+          <div className="text-[11.5px] text-[#787166]">
+            Social Tectonics · Generative Science Project
+          </div>
+          <h1 className="font-serif text-[clamp(1.95rem,4.4vw,2.7rem)] font-medium text-[#1C1917] leading-[1.1] tracking-tight">
+            Why Do Homicide Rates Rise and Fall?
+          </h1>
+          <p className="text-[14.5px] leading-[1.6] text-[#57524B] max-w-[58ch]">
+            One continuous chart, built layer by layer. Hover, tap, or drag any timeline to read
+            exact values for every year across all five sections.
+          </p>
 
-          {/* Zone 2: 4 concise single-line nav links */}
-          <nav
-            className="hidden md:flex items-center gap-6 text-sm text-[#5C564E]"
-            aria-label="Primary sections"
-          >
-            <a
-              href="#trends"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
-            >
-              Trends
-            </a>
-            <a
-              href="#mechanisms"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
-            >
-              Mechanisms
-            </a>
-            <a
-              href="#essay"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
-            >
-              Essay
-            </a>
-            <a
-              href="#compare"
-              className="hover:text-[#1C1917] transition-colors whitespace-nowrap shrink-0"
-            >
-              Compare
-            </a>
-          </nav>
-
-          {/* Zone 3: 1 primary action */}
-          <button
-            type="button"
-            onClick={() => openImportFor(selectedId)}
-            className="px-3.5 py-2 text-xs font-medium text-[#FBF9F5] bg-[#1C1917] rounded-sm hover:bg-[#332E2A] transition-colors whitespace-nowrap shrink-0"
-          >
-            Import Data
-          </button>
-        </div>
-
-        {/* Hairline reading progress indicator */}
-        <div className="h-[2px] w-full bg-transparent overflow-hidden" aria-hidden="true">
           <div
-            className="h-full bg-[#1C1917]/55 origin-left transition-transform duration-150"
-            style={{ transform: `scaleX(${readingProgress})` }}
-          />
-        </div>
-      </header>
-
-      <main id="top" className="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 space-y-12">
-        {/* Compact Editorial Masthead prioritizing the main graph above the fold */}
-        <section id="trends" className="scroll-mt-20 space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-            <div className="space-y-1.5 max-w-3xl">
-              <div className="text-xs text-[#787166]">
-                Generative Science Project
-                <span className="mx-2 text-[#C2BAA9]" aria-hidden="true">·</span>
-                Social Tectonics
-                <span className="mx-2 text-[#C2BAA9]" aria-hidden="true">·</span>
-                1950–2024
-              </div>
-              <h1 className="font-serif text-[clamp(2rem,4vw,3.1rem)] font-medium text-[#1C1917] leading-[1.08] tracking-tight">
-                Understanding American Homicide
-              </h1>
-              <p className="text-[15px] sm:text-base text-[#5C564E] leading-relaxed">
-                Demography, epidemics, and the changing social environment, 1950–present.
-              </p>
-            </div>
-
-            {/* Geographic Navigation Tabs */}
-            <div
-              className="flex flex-wrap items-center gap-1 bg-[#F3EFE8] p-1 rounded-sm self-start lg:self-end shrink-0"
-              role="tablist"
-              aria-label="Select geographic jurisdiction"
-            >
-              {JURISDICTION_ORDER.map((id) => {
-                const isActive = id === selectedId;
-                return (
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-[13.5px]"
+            role="tablist"
+            aria-label="Select geographic location"
+          >
+            {JURISDICTION_ORDER.map((id, idx) => {
+              const active = id === selectedId;
+              return (
+                <span key={id} className="inline-flex items-center gap-x-3">
                   <button
-                    key={id}
                     type="button"
                     role="tab"
-                    aria-selected={isActive}
+                    aria-selected={active}
                     onClick={() => setSelectedId(id)}
-                    className={`px-3.5 py-2 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 min-h-[38px] ${
-                      isActive
-                        ? 'bg-[#FBF9F5] text-[#1C1917] shadow-xs'
-                        : 'text-[#5C564E] hover:text-[#1C1917]'
+                    className={`pb-0.5 border-b-2 transition-colors whitespace-nowrap ${
+                      active
+                        ? 'border-[#1C1917] text-[#1C1917] font-medium'
+                        : 'border-transparent text-[#787166] hover:text-[#1C1917]'
                     }`}
                   >
                     {datasets[id].shortName}
                     {datasets[id].isImported ? '*' : ''}
                   </button>
-                );
-              })}
-            </div>
+                  {idx < JURISDICTION_ORDER.length - 1 && (
+                    <span className="text-[#D1C9BC]" aria-hidden="true">|</span>
+                  )}
+                </span>
+              );
+            })}
           </div>
+        </header>
 
-          {/* Variance Explained + Interactive Predictor Switches + Expandable Methodology */}
-          <VarianceAndControls
-            dataset={activeDataset}
-            comparison={activeComparison}
-            activePredictors={activePredictors}
-            onTogglePredictor={togglePredictor}
-            interactiveModel={interactiveModel}
-            onOpenImport={() => openImportFor(selectedId)}
-          />
+        {/* Five Progressively Layered Narrative Sections */}
+        <div className="divide-y divide-[#ECE7DE]">
+          {/* Section 1 — American homicide trends */}
+          <section className="py-10 sm:py-12 space-y-5">
+            <RevealBlock immediate>
+              <div className="space-y-2 max-w-[62ch]">
+                <h2 className="font-serif text-[1.45rem] font-medium text-[#1C1917]">
+                  American homicide trends
+                </h2>
+                <p className="text-[15px] leading-[1.68] text-[#292524]">
+                  Why have homicide rates surged and fallen so sharply since 1950? Below is the
+                  observed annual rate per 100,000 residents—a curve that climbs through the 1960s
+                  and 1970s, peaks again in the early 1990s, falls for two decades, and spikes after
+                  2020.
+                </p>
+              </div>
+              <div className="mt-5">
+                <ProgressiveLayeredChart
+                  stage="actual"
+                  jurisdictionName={activeDataset.name}
+                  suite={activeSuite}
+                  homDomainMax={sharedHomDomainMax}
+                  selectedYear={selectedYear}
+                  onSelectYear={setSelectedYear}
+                  onOpenAppendixImport={openAppendixForImport}
+                />
+              </div>
+            </RevealBlock>
+          </section>
 
-          {/* Dominant Main Homicide Graph + Three Synchronized Explanatory Graphs */}
-          <HomicideCharts
-            dataset={activeDataset}
-            comparison={activeComparison}
-            activePredictors={activePredictors}
-            interactiveModel={interactiveModel}
-            meanBaseline={meanBaseline}
-            onOpenImport={() => openImportFor(selectedId)}
-          />
-        </section>
+          {/* Section 2 — Demographic composition */}
+          <section className="py-10 sm:py-12 space-y-5">
+            <RevealBlock>
+              <div className="space-y-2 max-w-[62ch]">
+                <h2 className="font-serif text-[1.45rem] font-medium text-[#1C1917]">
+                  Demographic composition
+                </h2>
+                <p className="text-[15px] leading-[1.68] text-[#292524]">
+                  How much of this trajectory follows the changing share of young men? As the
+                  postwar baby boom came of age, men aged 15–29 rose from 9.6% of the U.S. population
+                  in 1960 to 13.7% in 1980. Overlaying that curve—and fitting homicide to demography
+                  alone—traces the broad postwar arch, yet leaves visible gaps in the early 1970s,
+                  early 1990s, and after 2020.
+                </p>
+              </div>
+              <div className="mt-5">
+                <ProgressiveLayeredChart
+                  stage="demo"
+                  jurisdictionName={activeDataset.name}
+                  suite={activeSuite}
+                  homDomainMax={sharedHomDomainMax}
+                  selectedYear={selectedYear}
+                  onSelectYear={setSelectedYear}
+                  onOpenAppendixImport={openAppendixForImport}
+                />
+              </div>
+            </RevealBlock>
+          </section>
 
-        {/* Conceptual Framework & Pathways */}
-        <ExplanatoryMechanisms />
+          {/* Section 3 — Vietnam veterans */}
+          <section className="py-10 sm:py-12 space-y-5">
+            <RevealBlock>
+              <div className="space-y-2 max-w-[62ch]">
+                <h2 className="font-serif text-[1.45rem] font-medium text-[#1C1917]">
+                  Vietnam veterans
+                </h2>
+                <p className="text-[15px] leading-[1.68] text-[#292524]">
+                  Could the return of Vietnam War personnel help account for the early-1970s
+                  elevation above the demographic curve? Adding annual net troop drawdowns (as a
+                  share of young men) shifts the fitted curve upward during 1970–1973, modestly
+                  lifting full-period fit and tightening the postwar window.
+                </p>
+                {!activeSuite.hasVietnamSeries && (
+                  <p className="text-[13px] text-[#57524B]">
+                    Annual Vietnam drawdown records are available for the United States only.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId('us')}
+                      className="text-[#1C1917] font-medium underline underline-offset-2 decoration-[#C9C1B2] hover:decoration-[#1C1917]"
+                    >
+                      Switch to United States
+                    </button>
+                    .
+                  </p>
+                )}
+              </div>
+              <div className="mt-5">
+                <ProgressiveLayeredChart
+                  stage="vietnam"
+                  jurisdictionName={activeDataset.name}
+                  suite={activeSuite}
+                  homDomainMax={sharedHomDomainMax}
+                  selectedYear={selectedYear}
+                  onSelectYear={setSelectedYear}
+                  onOpenAppendixImport={openAppendixForImport}
+                />
+              </div>
+              {activeSuite.hasVietnamSeries && <VietnamDetails suite={activeSuite} />}
+            </RevealBlock>
+          </section>
 
-        {/* 9-Section Historical Visual Essay */}
-        <EssayNarrative dataset={activeDataset} />
+          {/* Section 4 — HIV/AIDS */}
+          <section className="py-10 sm:py-12 space-y-5">
+            <RevealBlock>
+              <div className="space-y-2 max-w-[62ch]">
+                <h2 className="font-serif text-[1.45rem] font-medium text-[#1C1917]">
+                  HIV/AIDS
+                </h2>
+                <p className="text-[15px] leading-[1.68] text-[#292524]">
+                  Why did homicide remain high in the early 1990s while the young-male share was
+                  already declining? Adding HIV/AIDS mortality—peaking at 17.0 per 100,000 in
+                  1994–1995 before collapsing after antiretroviral therapy arrived in 1996—closes
+                  most of that gap. Years 1981–1986 stay blank because national HIV death coding
+                  began in 1987.
+                </p>
+              </div>
+              <div className="mt-5">
+                <ProgressiveLayeredChart
+                  stage="hiv"
+                  jurisdictionName={activeDataset.name}
+                  suite={activeSuite}
+                  homDomainMax={sharedHomDomainMax}
+                  selectedYear={selectedYear}
+                  onSelectYear={setSelectedYear}
+                  onOpenAppendixImport={openAppendixForImport}
+                />
+              </div>
+            </RevealBlock>
+          </section>
 
-        {/* Side-by-Side State Comparison */}
-        <StateComparison
+          {/* Section 5 — COVID-19 */}
+          <section className="py-10 sm:py-12 space-y-5">
+            <RevealBlock>
+              <div className="space-y-2 max-w-[62ch]">
+                <h2 className="font-serif text-[1.45rem] font-medium text-[#1C1917]">
+                  COVID-19
+                </h2>
+                <p className="text-[15px] leading-[1.68] text-[#292524]">
+                  Can the same logic explain the sudden jump after 2020? With young-male share flat
+                  and HIV mortality low, layering COVID-19 mortality captures the 2020–2021 spike
+                  and subsequent decline through provisional 2024 data—bringing all four variables
+                  together inside a single cumulative view. Historical fit remains descriptive, not
+                  proof of causation.
+                </p>
+              </div>
+              <div className="mt-5">
+                <ProgressiveLayeredChart
+                  stage="covid"
+                  jurisdictionName={activeDataset.name}
+                  suite={activeSuite}
+                  homDomainMax={sharedHomDomainMax}
+                  selectedYear={selectedYear}
+                  onSelectYear={setSelectedYear}
+                  onOpenAppendixImport={openAppendixForImport}
+                />
+              </div>
+            </RevealBlock>
+          </section>
+        </div>
+
+        {/* Quiet expandable research appendix */}
+        <ResearchAppendix
+          open={appendixOpen}
+          onToggleOpen={() => setAppendixOpen((o) => !o)}
+          selectedId={selectedId}
           datasets={datasets}
           comparisons={comparisons}
-          onSelectJurisdiction={setSelectedId}
-          onOpenImport={openImportFor}
+          usCumulativeSuite={cumulativeSuites.us}
+          onImport={handleImport}
+          onReset={handleReset}
         />
+
+        <footer className="mt-8 text-[11.5px] text-[#787166] flex flex-wrap items-center justify-between gap-2">
+          <span>Social Tectonics · Generative Science Project</span>
+          <span>Data: NCHS · FBI UCR · U.S. Census · DoD/DMDC · CDC WONDER</span>
+        </footer>
       </main>
-
-      {/* Quiet Institutional Footer */}
-      <footer className="mt-16 border-t border-[#DDD7CB] bg-[#F3EFE8]/60">
-        <div className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-xs text-[#5C564E]">
-          <div className="space-y-1">
-            <div className="font-serif text-sm font-medium text-[#1C1917]">
-              Social Tectonics · Generative Science Project
-            </div>
-            <p className="max-w-xl leading-relaxed">
-              Static client-side publication with zero paid APIs or recurring operating costs.
-              Historical statistical fit does not establish causality or prospective predictive accuracy.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-5 shrink-0">
-            <a href="#trends" className="hover:text-[#1C1917] transition-colors">
-              Trends
-            </a>
-            <a href="#mechanisms" className="hover:text-[#1C1917] transition-colors">
-              Mechanisms
-            </a>
-            <a href="#essay" className="hover:text-[#1C1917] transition-colors">
-              Essay
-            </a>
-            <a href="#compare" className="hover:text-[#1C1917] transition-colors">
-              Compare
-            </a>
-            <button
-              type="button"
-              onClick={() => openImportFor(selectedId)}
-              className="font-medium text-[#1C1917] underline underline-offset-4 decoration-[#C2BAA9] hover:decoration-[#1C1917]"
-            >
-              Data &amp; CSV
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      <DataImportModal
-        key={`${importTarget}-${importModalOpen ? 'open' : 'closed'}`}
-        open={importModalOpen}
-        initialTarget={importTarget}
-        datasets={datasets}
-        comparisons={comparisons}
-        onClose={() => setImportModalOpen(false)}
-        onImport={handleImportDataset}
-        onReset={handleResetDataset}
-      />
     </div>
   );
 }

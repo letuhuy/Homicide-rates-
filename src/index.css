@@ -6,18 +6,17 @@
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-paper: #FBF9F5;
-  --color-surface: #F3EFE8;
-  --color-rule: #DDD7CB;
-  --color-rule-strong: #C2BAA9;
   --color-ink: #1C1917;
-  --color-ink-muted: #5C564E;
+  --color-ink-muted: #57524B;
   --color-ink-subtle: #787166;
+  --color-rule: #E0DAD0;
 
   --color-homicide: #141413;
   --color-demo: #1D4E89;
+  --color-vietnam: #2A6F62;
   --color-hiv: #C2591A;
   --color-covid: #A6262C;
-  --color-full: #5B3782;
+  --color-combined: #5B3782;
 }
 
 @layer base {
@@ -28,7 +27,7 @@
     font-family: var(--font-sans);
   }
 
-  h1, h2, h3, .font-editorial {
+  h1, h2, h3 {
     font-family: var(--font-serif);
     text-wrap: balance;
   }
@@ -42,18 +41,63 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Ensure Recharts focus outlines remain tasteful while preserving keyboard accessibility */
-.recharts-wrapper:focus {
-  outline: none;
+/* Subtle compositor-only reveal for progressive explanatory sections */
+.section-reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.recharts-surface {
-  overflow: visible;
+.section-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Smooth ink draw animation for the newly introduced curve in each section */
+@keyframes drawLayer {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.2;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.layer-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.is-visible .layer-draw {
+  animation: drawLayer 850ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+.layer-fade {
+  opacity: 0;
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1) 200ms;
+}
+
+.is-visible .layer-fade {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .section-reveal,
+  .layer-fade {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .layer-draw {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    animation: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
