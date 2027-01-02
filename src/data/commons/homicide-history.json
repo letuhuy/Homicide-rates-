@@ -1,0 +1,30 @@
+[
+  {
+    "id": "hist-001",
+    "date": "2027-01-01",
+    "version": "v0.1",
+    "action": "published",
+    "targetId": "ST-HOM-001",
+    "summary": "Launched Generative Science Commons v0.1 baseline with permanent claim identifiers (ST-HOM-001 to ST-HOM-006) and GitHub Issue/PR workflow.",
+    "actor": "Social Tectonics maintainers",
+    "referenceUrl": "https://github.com/letuhuy/Homicide-rates-"
+  },
+  {
+    "id": "hist-002",
+    "date": "2027-01-01",
+    "version": "v0.1",
+    "action": "data_verified",
+    "targetId": "ST-HOM-003",
+    "summary": "Added DoD/DMDC Vietnam year-end deployed strength (1964–1973) and annual net drawdown; explicitly omitted unverified separated-veteran PUMS curve.",
+    "actor": "Social Tectonics maintainers"
+  },
+  {
+    "id": "hist-003",
+    "date": "2027-01-01",
+    "version": "v0.1",
+    "action": "gap_documented",
+    "targetId": "ST-HOM-004",
+    "summary": "Documented 1981–1986 HIV ICD coding gap and provisional 2024 FBI/CDC status.",
+    "actor": "Social Tectonics maintainers"
+  }
+]

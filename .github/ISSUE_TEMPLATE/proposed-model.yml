@@ -1,0 +1,50 @@
+name: Proposed Statistical Model
+description: Propose a variation or alternative specification of an essay regression model.
+title: "[ST-HOM-006] Model proposal: "
+labels: ["commons-model"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Competing models are preserved separately until reviewed via Pull Request. GitHub issues are publicly visible.
+  - type: input
+    id: claim_id
+    attributes:
+      label: Target Claim ID
+      value: "ST-HOM-006"
+    validations:
+      required: true
+  - type: input
+    id: predictors
+    attributes:
+      label: Predictor variables
+      placeholder: "Young men %, lead exposure (lagged 20 yrs), Gini index"
+    validations:
+      required: true
+  - type: textarea
+    id: data_sources
+    attributes:
+      label: Data sources and time period
+    validations:
+      required: true
+  - type: textarea
+    id: specification
+    attributes:
+      label: Model specification
+      placeholder: "OLS / AR(1) / first-difference / panel fixed effects"
+    validations:
+      required: true
+  - type: textarea
+    id: fit_validation
+    attributes:
+      label: Goodness of fit and validation results
+  - type: input
+    id: code_url
+    attributes:
+      label: Reproducible code or notebook URL
+      placeholder: "https://github.com/..."
+  - type: textarea
+    id: json_payload
+    attributes:
+      label: Optional Model JSON (exported from Collaborate mode)
+      render: json

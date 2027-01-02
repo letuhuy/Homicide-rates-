@@ -1,0 +1,76 @@
+name: Empirical Atom Submission
+description: Submit supporting evidence, contradictory findings, alternative explanations, or methodology challenges tied to a permanent Claim ID.
+title: "[ST-HOM-XXX] "
+labels: ["commons-atom"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contributing to **Generative Science Commons**.
+        **Note:** GitHub Issues and Discussions are publicly visible. Accepted empirical atoms are merged as version-controlled JSON via Pull Request.
+  - type: input
+    id: claim_id
+    attributes:
+      label: Scientific claim identifier
+      placeholder: "ST-HOM-003"
+    validations:
+      required: true
+  - type: dropdown
+    id: contribution_type
+    attributes:
+      label: Contribution type
+      options:
+        - Supporting evidence
+        - Contradictory / null finding
+        - Alternative explanation
+        - Challenge methodology
+        - Propose explanatory variable
+        - Alternative statistical model
+        - Proposed experiment
+    validations:
+      required: true
+  - type: input
+    id: contributor
+    attributes:
+      label: Contributor name and optional ORCID
+      placeholder: "Jane Doe (0000-0000-0000-0000)"
+  - type: input
+    id: source
+    attributes:
+      label: Supporting publication, dataset, DOI, or URL
+      placeholder: "https://doi.org/..."
+  - type: input
+    id: context
+    attributes:
+      label: Population and historical context
+      placeholder: "United States, 1965–1980"
+  - type: textarea
+    id: finding
+    attributes:
+      label: Empirical finding
+    validations:
+      required: true
+  - type: input
+    id: effect_size
+    attributes:
+      label: Effect size and uncertainty (optional)
+  - type: textarea
+    id: interpretation
+    attributes:
+      label: Interpretation (optional)
+  - type: dropdown
+    id: reproducibility
+    attributes:
+      label: Reproducibility status
+      options:
+        - Independently replicated
+        - Reproducible code / public data
+        - Not yet replicated
+        - Failed to replicate
+        - Requires restricted microdata
+        - Theoretical / conceptual only
+  - type: textarea
+    id: json_payload
+    attributes:
+      label: Optional Empirical Atom JSON (exported from Collaborate mode)
+      render: json

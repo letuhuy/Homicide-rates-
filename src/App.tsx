@@ -16,6 +16,22 @@ import {
 } from './lib/cumulativeModels';
 import { PALETTE, TwoLineChart } from './components/TwoLineChart';
 import { DrawerId, ScientificDrawers } from './components/ScientificDrawers';
+import {
+  ClaimMarker,
+  CommonsBanner,
+  CommonsDrawer,
+  EssayReadingMode,
+  ModeToggle,
+  ScientificClaim,
+} from './commons';
+import {
+  HOMICIDE_ATOMS,
+  HOMICIDE_CLAIMS,
+  HOMICIDE_COMMONS_CONFIG,
+  HOMICIDE_HISTORY,
+  HOMICIDE_HYPOTHESES,
+  HOMICIDE_MODELS,
+} from './commons/homicideConfig';
 
 const STORAGE_KEY = 'social_tectonics_imported_datasets_v1';
 
@@ -186,6 +202,32 @@ export default function App() {
   );
   const [selectedId, setSelectedId] = useState<JurisdictionId>('us');
   const [selectedYear, setSelectedYear] = useState<number>(1995);
+
+  // Generative Science Commons v0.1 reading mode (defaults to clean Read mode)
+  const [readingMode, setReadingMode] = useState<EssayReadingMode>('read');
+  const [activeClaim, setActiveClaim] = useState<ScientificClaim | null>(null);
+
+  const claimByKey = useMemo(() => {
+    const map = new Map<string, ScientificClaim>();
+    for (const c of HOMICIDE_CLAIMS) map.set(c.sectionKey, c);
+    return map;
+  }, []);
+
+  const renderClaimMarker = (sectionKey: string) => {
+    if (readingMode !== 'collaborate') return null;
+    const claim = claimByKey.get(sectionKey);
+    if (!claim) return null;
+    const atomCount = HOMICIDE_ATOMS.filter((a) => a.claimId === claim.id).length;
+    const hypothesisCount = HOMICIDE_HYPOTHESES.filter((h) => h.claimId === claim.id).length;
+    return (
+      <ClaimMarker
+        claim={claim}
+        atomCount={atomCount}
+        hypothesisCount={hypothesisCount}
+        onSelect={setActiveClaim}
+      />
+    );
+  };
 
   // Interactive checkboxes for Section 6 ("Putting it all together")
   const [activeVars, setActiveVars] = useState<Record<LayeredPredictorKey, boolean>>({
@@ -371,11 +413,16 @@ export default function App() {
       <main className="max-w-[700px] mx-auto px-4 sm:px-6 pt-11 sm:pt-16 pb-20">
         {/* Warm, minimal masthead */}
         <header className="space-y-5 pb-10 border-b border-[#E8E3D5]">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-[12px] tracking-wide text-[#7E8387]">
-              Social Tectonics · Generative Science Project
-            </span>
-            <EditorialAccentRule />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="text-[12px] tracking-wide text-[#7E8387] whitespace-nowrap">
+                Social Tectonics
+              </span>
+              <span className="hidden sm:inline-block">
+                <EditorialAccentRule />
+              </span>
+            </div>
+            <ModeToggle mode={readingMode} onChange={setReadingMode} />
           </div>
 
           <h1 className="font-serif text-[clamp(2.1rem,5.2vw,3rem)] font-medium text-[#303438] leading-[1.08] tracking-tight">
@@ -419,6 +466,14 @@ export default function App() {
               );
             })}
           </div>
+
+          {readingMode === 'collaborate' && (
+            <CommonsBanner
+              config={HOMICIDE_COMMONS_CONFIG}
+              claimCount={HOMICIDE_CLAIMS.length}
+              atomCount={HOMICIDE_ATOMS.length}
+            />
+          )}
         </header>
 
         {/* Six short, exploratory, max-two-line visual sections */}
@@ -427,9 +482,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection immediate>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  Why did American homicide rates rise so dramatically?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    Why did American homicide rates rise so dramatically?
+                  </h2>
+                  {renderClaimMarker('homicide')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   In the 1950s and early 1960s, homicide was relatively low. Then it roughly doubled
                   toward{' '}
@@ -470,9 +528,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  What happens when a generation of young men comes of age?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    What happens when a generation of young men comes of age?
+                  </h2>
+                  {renderClaimMarker('baby_boom')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   Across cultures and centuries, young men commit a disproportionate share of
                   homicides. When the postwar baby boom grew up between{' '}
@@ -511,9 +572,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  What happened when soldiers returned from Vietnam?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    What happened when soldiers returned from Vietnam?
+                  </h2>
+                  {renderClaimMarker('vietnam')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   Even while the young-male wave was rising, homicide spiked extra sharply in the
                   early 1970s. That moment overlaps with the rapid return of American troops from
@@ -567,9 +631,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  Could fear of disease influence social trust?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    Could fear of disease influence social trust?
+                  </h2>
+                  {renderClaimMarker('hiv')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   By the early 1990s, the baby-boom share of young men was shrinking—yet homicide
                   climbed back near its all-time high. During those same years, HIV/AIDS mortality
@@ -610,9 +677,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  Why did homicide rise again in 2020?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    Why did homicide rise again in 2020?
+                  </h2>
+                  {renderClaimMarker('covid')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   Nearly thirty years later, the young-male share was flat and HIV deaths were low.
                   Then COVID-19 arrived in{' '}
@@ -651,9 +721,12 @@ export default function App() {
           <section className="py-12 sm:py-14 space-y-6">
             <RevealSection>
               <div className="space-y-3 max-w-[60ch]">
-                <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
-                  How much can a few variables explain?
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-serif text-[clamp(1.45rem,3.4vw,1.75rem)] font-medium leading-[1.2] text-[#303438]">
+                    How much can a few variables explain?
+                  </h2>
+                  {renderClaimMarker('combined')}
+                </div>
                 <p className="text-[15.5px] leading-[1.72] text-[#303438]">
                   Try checking and unchecking the ideas below. Even with every clue turned on, the
                   chart still draws just two lines: actual homicide rates and the combined estimate
@@ -758,10 +831,21 @@ export default function App() {
         />
 
         <footer className="mt-12 text-[11.5px] text-[#7E8387] flex flex-wrap items-center justify-between gap-2">
-          <span>Social Tectonics · Generative Science Project</span>
+          <span>Social Tectonics · Generative Science Commons v0.1</span>
           <span>NCHS · FBI UCR · Census · DoD · CDC WONDER</span>
         </footer>
       </main>
+
+      {/* Reusable claim-level collaboration panel (opens when a claim marker is clicked) */}
+      <CommonsDrawer
+        config={HOMICIDE_COMMONS_CONFIG}
+        claim={activeClaim}
+        atoms={HOMICIDE_ATOMS}
+        hypotheses={HOMICIDE_HYPOTHESES}
+        models={HOMICIDE_MODELS}
+        history={HOMICIDE_HISTORY}
+        onClose={() => setActiveClaim(null)}
+      />
     </div>
   );
 }

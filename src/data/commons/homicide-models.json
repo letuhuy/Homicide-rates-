@@ -1,0 +1,47 @@
+[
+  {
+    "id": "model-us-v1-4pred",
+    "claimId": "ST-HOM-006",
+    "version": "1.0",
+    "title": "Four-predictor U.S. cumulative OLS (Baseline)",
+    "status": "baseline",
+    "predictors": ["Males aged 15–29 (%)", "Vietnam net returning personnel (% of men 15–29)", "HIV/AIDS mortality (per 100k)", "COVID-19 mortality (per 100k)"],
+    "dataSources": ["NCHS Vital Statistics / FBI UCR", "U.S. Census Bureau", "DoD/DMDC", "CDC WONDER"],
+    "timePeriod": "n = 68 identical years (1950–1980, 1987–2023)",
+    "specification": "OLS level regression: homicide_t = α + β1·youngMen_t + β2·vietnamReturning_t + β3·hiv_t + β4·covid_t + ε_t",
+    "goodnessOfFit": "R² = 87.4% (β_youngMen = 1.528, β_vietnam = 2.369, β_hiv = 0.153, β_covid = 0.016)",
+    "validationResults": "All four predictors positively signed inside joint model; descriptive historical fit only.",
+    "codeOrNotebookUrl": "https://github.com/letuhuy/Homicide-rates-",
+    "submittedBy": "Social Tectonics baseline"
+  },
+  {
+    "id": "model-us-v09-3pred",
+    "claimId": "ST-HOM-006",
+    "version": "0.9",
+    "title": "Three-predictor OLS (without Vietnam drawdown)",
+    "status": "variant_verified",
+    "parentModelId": "model-us-v1-4pred",
+    "predictors": ["Males aged 15–29 (%)", "HIV/AIDS mortality (per 100k)", "COVID-19 mortality (per 100k)"],
+    "dataSources": ["NCHS Vital Statistics / FBI UCR", "U.S. Census Bureau", "CDC WONDER"],
+    "timePeriod": "n = 68 identical years (1950–1980, 1987–2023)",
+    "specification": "OLS level regression: homicide_t = α + β1·youngMen_t + β2·hiv_t + β3·covid_t + ε_t",
+    "goodnessOfFit": "Preserved prior specification for side-by-side comparison (see Explore the evidence for live R²/RMSE).",
+    "submittedBy": "Social Tectonics baseline",
+    "notes": "Retained so readers can compare parsimony against the 4-predictor specification."
+  },
+  {
+    "id": "model-us-v1-fd",
+    "claimId": "ST-HOM-006",
+    "version": "1.0-fd",
+    "title": "First-difference robustness specification",
+    "status": "variant_verified",
+    "parentModelId": "model-us-v1-4pred",
+    "predictors": ["Δ Males aged 15–29", "Δ HIV/AIDS mortality", "Δ COVID-19 mortality"],
+    "dataSources": ["Same bundled U.S. series, consecutive calendar-year pairs only"],
+    "timePeriod": "Consecutive year pairs within 1950–1980, 1987–2023",
+    "specification": "Δhomicide_t = α + β1·ΔyoungMen_t + β2·Δhiv_t + β3·Δcovid_t + ε_t",
+    "goodnessOfFit": "Computed live in 'How was this calculated?' panel (controls for shared multi-decade trend).",
+    "submittedBy": "Social Tectonics baseline",
+    "notes": "Stricter check against spurious correlation from trending time series."
+  }
+]

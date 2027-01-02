@@ -1,0 +1,65 @@
+[
+  {
+    "id": "hyp-1970s-demo",
+    "claimId": "ST-HOM-003",
+    "title": "Demographic composition (baby boom cohort)",
+    "summary": "The rapid rise in the proportion of males aged 15–29 drove the bulk of the 1960s–1970s increase in violent offending and victimization.",
+    "governanceStatus": "replicated",
+    "keyVariables": ["Males aged 15–29 (%)"],
+    "currentEvidenceNote": "Explains ~80% of variance in 1950–1980 alone, though leaves early-1970s positive residuals."
+  },
+  {
+    "id": "hyp-1970s-vietnam",
+    "claimId": "ST-HOM-003",
+    "title": "Vietnam veteran reintegration & EMCT hypothesis",
+    "summary": "Rapid troop drawdowns into a polarized civilian environment may have produced localized transition stress for a minority of returning personnel, amplifying early-1970s homicide above the demographic baseline.",
+    "governanceStatus": "hypothesis",
+    "keyVariables": ["DoD net returning personnel", "Separated veteran age cohort (missing)", "Public war legitimacy"],
+    "currentEvidenceNote": "Adds +3.6 pts R² in 1950–1980 and +0.7 pts across 1950–2023. Does not imply veterans generally became violent."
+  },
+  {
+    "id": "hyp-1970s-inequality",
+    "claimId": "ST-HOM-003",
+    "title": "Economic inequality, deindustrialization & urban strain",
+    "summary": "Post-1968 urban disinvestment, stagflation, and widening labor-market inequality may have raised violent conflict independently of troop return.",
+    "governanceStatus": "unresolved",
+    "keyVariables": ["Gini / income inequality", "Youth unemployment", "Urban fiscal distress"],
+    "currentEvidenceNote": "Not yet bundled as an annual series in this essay; open for empirical atom submission."
+  },
+  {
+    "id": "hyp-1970s-firearms",
+    "claimId": "ST-HOM-003",
+    "title": "Firearm prevalence and handgun lethality",
+    "summary": "Expanding handgun ownership and lethality beginning in the late 1960s could convert a similar rate of disputes into higher homicide mortality.",
+    "governanceStatus": "unresolved",
+    "keyVariables": ["Handgun ownership proxy", "Non-fatal assault ratio"],
+    "currentEvidenceNote": "Consistent annual national gun-stock series not yet included; open for PR submission."
+  },
+  {
+    "id": "hyp-1990s-hiv-trust",
+    "claimId": "ST-HOM-004",
+    "title": "Epidemic threat & social trust hypothesis",
+    "summary": "Severe fatal epidemics heighten existential threat perception, weakening cooperative norms and elevating conflict risk.",
+    "governanceStatus": "hypothesis",
+    "keyVariables": ["HIV/AIDS mortality", "COVID-19 mortality", "Social trust surveys"],
+    "currentEvidenceNote": "Strong historical co-movement across both HIV and COVID waves, but mortality rate is only an indirect proxy for threat perception."
+  },
+  {
+    "id": "hyp-1990s-crack",
+    "claimId": "ST-HOM-004",
+    "title": "Crack-cocaine market expansion & contraction",
+    "summary": "The emergence and stabilization of urban crack-cocaine markets during 1985–1995 overlapped directly with the HIV peak and youth homicide spike.",
+    "governanceStatus": "unresolved",
+    "keyVariables": ["Drug-market intensity indicators", "ER overdose admissions"],
+    "currentEvidenceNote": "A major competing explanation for the early-1990s surge; open for empirical atom submission."
+  },
+  {
+    "id": "hyp-1990s-lead",
+    "claimId": "ST-HOM-004",
+    "title": "Lagged childhood lead exposure",
+    "summary": "The phase-out of leaded gasoline in the 1970s–1980s coincided with steep homicide declines ~20 years later across multiple countries.",
+    "governanceStatus": "unresolved",
+    "keyVariables": ["Lagged gasoline lead tonnage", "Blood lead levels"],
+    "currentEvidenceNote": "Not yet included in the current bundled model; open for alternative model proposal."
+  }
+]

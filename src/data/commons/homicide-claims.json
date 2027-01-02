@@ -1,0 +1,56 @@
+[
+  {
+    "id": "ST-HOM-001",
+    "sectionKey": "homicide",
+    "shortLabel": "U.S. homicide trajectory",
+    "title": "American homicide rates rose sharply from the 1960s through 1991, fell for two decades, and spiked after 2020",
+    "statement": "Observed U.S. annual homicide rates per 100,000 residents more than doubled from the early 1960s to peaks around 1974 and 1991, declined to a trough near 2014, rose sharply in 2020–2021, and fell through provisional 2024 figures.",
+    "governanceStatus": "replicated",
+    "kind": "empirical_series"
+  },
+  {
+    "id": "ST-HOM-002",
+    "sectionKey": "baby_boom",
+    "shortLabel": "Young-male age structure",
+    "title": "The rising share of men aged 15–29 tracks much of the postwar climb and 1990s–2010s decline",
+    "statement": "When the postwar baby boom came of age between 1960 and 1980, the share of U.S. men aged 15–29 rose from 9.6% to 13.7%. Alone, age-and-sex composition accounts for 71.5% of historical variance across the 68-year complete U.S. sample.",
+    "governanceStatus": "replicated",
+    "kind": "claim"
+  },
+  {
+    "id": "ST-HOM-003",
+    "sectionKey": "vietnam",
+    "shortLabel": "Vietnam War returnees",
+    "title": "Could rapid Vietnam War troop return and difficult reintegration contribute to the early-1970s surge?",
+    "statement": "Net annual DoD drawdowns peaked at 177,800 returning personnel in 1971 (0.73% of U.S. men 15–29). Adding this drawdown raises full-sample variance explained modestly (+0.7 pts) and postwar 1950–1980 fit by +3.6 pts; the psychological EMCT mechanism remains a testable hypothesis.",
+    "governanceStatus": "unresolved",
+    "kind": "hypothesis"
+  },
+  {
+    "id": "ST-HOM-004",
+    "sectionKey": "hiv",
+    "shortLabel": "HIV/AIDS mortality wave",
+    "title": "Could the HIV/AIDS mortality crisis help explain elevated early-1990s homicide?",
+    "statement": "U.S. HIV/AIDS mortality rose to 17.0 per 100,000 in 1994–1995 before dropping after antiretroviral therapy arrived in 1996. Adding HIV mortality narrows the early-1990s residual gap above demography; whether perceived mortality threat eroded social trust remains a hypothesis.",
+    "governanceStatus": "hypothesis",
+    "kind": "hypothesis"
+  },
+  {
+    "id": "ST-HOM-005",
+    "sectionKey": "covid",
+    "shortLabel": "COVID-19 pandemic shock",
+    "title": "Did the COVID-19 mortality shock coincide with the post-2020 homicide rise and decline?",
+    "statement": "With young-male share flat and HIV mortality low, COVID-19 mortality and homicide both jumped sharply in 2020–2021 and declined together through provisional 2024 data. Causal mechanisms remain unestablished.",
+    "governanceStatus": "supporting",
+    "kind": "claim"
+  },
+  {
+    "id": "ST-HOM-006",
+    "sectionKey": "combined",
+    "shortLabel": "Combined 4-variable model",
+    "title": "How much historical variance do these four variables jointly describe?",
+    "statement": "Across n = 68 complete U.S. years (1950–1980, 1987–2023), a parsimonious OLS model combining men aged 15–29, Vietnam returning personnel, HIV/AIDS mortality, and COVID-19 mortality yields R² = 87.4% (descriptive fit, not causal identification).",
+    "governanceStatus": "supporting",
+    "kind": "model"
+  }
+]
