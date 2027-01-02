@@ -15,6 +15,7 @@ import {
   LayeredPredictorKey,
 } from './lib/cumulativeModels';
 import { PALETTE, TwoLineChart } from './components/TwoLineChart';
+import { WhyAidsAndCovid } from './components/WhyAidsAndCovid';
 import { DrawerId, ScientificDrawers } from './components/ScientificDrawers';
 import {
   ClaimMarker,
@@ -714,6 +715,13 @@ export default function App() {
                   missingSecondMessage="State COVID mortality awaits CSV upload"
                 />
               </div>
+            </RevealSection>
+          </section>
+
+          {/* Subsection — Why AIDS and COVID-19? */}
+          <section className="py-12 sm:py-14">
+            <RevealSection>
+              <WhyAidsAndCovid />
             </RevealSection>
           </section>
 
