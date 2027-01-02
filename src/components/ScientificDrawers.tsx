@@ -3,10 +3,8 @@ import { ChevronDown, ChevronUp, ArrowRight } from 'lucide-react';
 import {
   DataPoint,
   JurisdictionDataset,
-  JurisdictionId,
   NestedModelComparison,
 } from '../types/data';
-import { JURISDICTION_ORDER } from '../data/datasets';
 import {
   VIETNAM_COHORT_ANCHORS,
   VIETNAM_SOURCES,
@@ -26,13 +24,11 @@ export type DrawerId = 'evidence' | 'method' | 'sources' | 'limitations';
 interface ScientificDrawersProps {
   openMap: Record<DrawerId, boolean>;
   onToggle: (id: DrawerId) => void;
-  selectedId: JurisdictionId;
-  datasets: Record<JurisdictionId, JurisdictionDataset>;
-  comparisons: Record<JurisdictionId, NestedModelComparison>;
+  dataset: JurisdictionDataset;
+  comparison: NestedModelComparison;
   cumulativeSuite: CumulativeSuite;
-  usCumulativeSuite: CumulativeSuite;
-  onImport: (id: JurisdictionId, rows: DataPoint[]) => void;
-  onReset: (id: JurisdictionId) => void;
+  onImport: (rows: DataPoint[]) => void;
+  onReset: () => void;
 }
 
 const EMCT_STAGES = [
@@ -89,11 +85,9 @@ const WAR_DIMS: Array<{ id: WarDim; label: string }> = [
 export function ScientificDrawers({
   openMap,
   onToggle,
-  selectedId,
-  datasets,
-  comparisons,
+  dataset,
+  comparison,
   cumulativeSuite,
-  usCumulativeSuite,
   onImport,
   onReset,
 }: ScientificDrawersProps) {
@@ -102,7 +96,6 @@ export function ScientificDrawers({
   const [warDim, setWarDim] = useState<WarDim>('ptsd');
   const [showTable, setShowTable] = useState(false);
 
-  const [importTarget, setImportTarget] = useState<JurisdictionId>(selectedId);
   const [pasteText, setPasteText] = useState('');
   const [importStatus, setImportStatus] = useState<{
     type: 'ok' | 'error';
@@ -111,13 +104,12 @@ export function ScientificDrawers({
   } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const ds = datasets[selectedId];
-  const comp = comparisons[selectedId];
-  const targetDs = datasets[importTarget];
+  const ds = dataset;
+  const comp = comparison;
   const currentEmct = EMCT_STAGES.find((s) => s.id === emctStage) ?? EMCT_STAGES[0];
   const buffersOn = Object.values(activeBuffers).filter(Boolean).length;
   const firstActiveBufferNote = BUFFERS.find((b) => activeBuffers[b.id])?.note;
-  const gallupCount = usCumulativeSuite.rows.filter((r) => r.gallupMistakePct !== null).length;
+  const gallupCount = cumulativeSuite.rows.filter((r) => r.gallupMistakePct !== null).length;
 
   const handleApplyCsv = (raw: string) => {
     const res = parseAndValidateCsv(raw);
@@ -125,11 +117,11 @@ export function ScientificDrawers({
       setImportStatus({ type: 'error', messages: res.errors, warnings: res.warnings });
       return;
     }
-    onImport(importTarget, res.data);
+    onImport(res.data);
     setImportStatus({
       type: 'ok',
       messages: [
-        `Loaded ${res.data.length} annual rows (${res.completeRows} complete) into ${targetDs.name}.`,
+        `Loaded ${res.data.length} annual rows (${res.completeRows} complete) into ${ds.name}.`,
       ],
       warnings: res.warnings,
     });
@@ -486,19 +478,19 @@ export function ScientificDrawers({
             </p>
           )}
 
-          {selectedId === 'us' && usCumulativeSuite.postwarDemoPlusVietnam && (
+          {cumulativeSuite.postwarDemoPlusVietnam && (
             <p className="max-w-[65ch]">
               <strong className="font-medium text-[#303438]">Vietnam postwar window (1950–1980):</strong>{' '}
-              Inside those {usCumulativeSuite.postwarDemo?.n} years, demography alone explains{' '}
+              Inside those {cumulativeSuite.postwarDemo?.n} years, demography alone explains{' '}
               <span className="font-mono tabular-nums">
-                {formatPct(usCumulativeSuite.postwarDemo?.rSquared ?? null)}
+                {formatPct(cumulativeSuite.postwarDemo?.rSquared ?? null)}
               </span>
               ; adding net returning troop drawdown raises fit to{' '}
               <span className="font-mono tabular-nums text-[#246D78]">
-                {formatPct(usCumulativeSuite.postwarDemoPlusVietnam.rSquared)}
+                {formatPct(cumulativeSuite.postwarDemoPlusVietnam.rSquared)}
               </span>{' '}
-              ({(usCumulativeSuite.postwarDeltaVietnam ?? 0) >= 0 ? '+' : ''}
-              {((usCumulativeSuite.postwarDeltaVietnam ?? 0) * 100).toFixed(1)} pts).
+              ({(cumulativeSuite.postwarDeltaVietnam ?? 0) >= 0 ? '+' : ''}
+              {((cumulativeSuite.postwarDeltaVietnam ?? 0) * 100).toFixed(1)} pts).
             </p>
           )}
 
@@ -507,39 +499,18 @@ export function ScientificDrawers({
             <div className="text-[12px] font-medium text-[#303438]">
               Import or download CSV data (stays local in your browser)
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]">
-              <span className="text-[#7E8387]">Target:</span>
-              {JURISDICTION_ORDER.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setImportTarget(id);
-                    setImportStatus(null);
-                  }}
-                  className={
-                    importTarget === id
-                      ? 'text-[#303438] font-medium underline underline-offset-4'
-                      : 'text-[#7E8387] hover:text-[#303438]'
-                  }
-                >
-                  {datasets[id].name}
-                  {datasets[id].isImported ? '*' : ''}
-                </button>
-              ))}
-            </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px]">
               <button
                 type="button"
                 onClick={() =>
                   triggerCsvDownload(
-                    `social-tectonics-${importTarget}.csv`,
-                    datasetToCsv(targetDs, comparisons[importTarget])
+                    'social-tectonics-us.csv',
+                    datasetToCsv(ds, comp)
                   )
                 }
                 className="text-[#303438] font-medium underline underline-offset-4 decoration-[#CCC6B5] hover:decoration-[#303438]"
               >
-                Download {targetDs.shortName} CSV
+                Download U.S. CSV
               </button>
               <button
                 type="button"
@@ -564,14 +535,14 @@ export function ScientificDrawers({
               >
                 Choose .csv file
               </button>
-              {targetDs.isImported && (
+              {ds.isImported && (
                 <button
                   type="button"
                   onClick={() => {
-                    onReset(importTarget);
+                    onReset();
                     setImportStatus({
                       type: 'ok',
-                      messages: [`Restored bundled data for ${targetDs.name}.`],
+                      messages: [`Restored bundled data for ${ds.name}.`],
                     });
                   }}
                   className="text-[#D95D55] underline underline-offset-4"
@@ -627,7 +598,7 @@ export function ScientificDrawers({
           <ol className="list-decimal pl-5 space-y-1.5 max-w-[65ch]">
             <li id="fn-1">
               National homicide rates combine NCHS Vital Statistics and FBI UCR records (1950–2024;
-              2024 is provisional). State tabs display verified FBI UCR benchmark years.
+              2024 is provisional).
             </li>
             <li id="fn-2">
               Age-and-sex share (males aged 15–29 as % of total population) draws from U.S. Census
@@ -708,9 +679,9 @@ export function ScientificDrawers({
             medicine, policing, and incarceration—are not included in this parsimonious model.
           </li>
           <li>
-            <strong className="font-medium text-[#303438]">Provisional &amp; state data:</strong>{' '}
-            2024 figures are provisional. State tabs ship with verified FBI UCR homicide benchmarks
-            and await complete Census/CDC state predictor CSV uploads for state-level regressions.
+            <strong className="font-medium text-[#303438]">Provisional 2024 data:</strong>{' '}
+            2024 homicide and COVID-19 mortality figures are provisional and may be revised in final
+            federal releases.
           </li>
         </ul>
       </DrawerRow>

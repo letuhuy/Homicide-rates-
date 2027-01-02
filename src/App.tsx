@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BUNDLED_DATASETS, JURISDICTION_ORDER } from './data/datasets';
-import {
-  DataPoint,
-  JurisdictionDataset,
-  JurisdictionId,
-  NestedModelComparison,
-} from './types/data';
+import { BUNDLED_DATASETS } from './data/datasets';
+import { DataPoint, JurisdictionDataset } from './types/data';
 import { computeNestedComparison, formatYearRanges } from './lib/statistics';
 import { computeVietnamModelSuite } from './lib/vietnamStats';
 import {
@@ -47,37 +42,30 @@ function computeSharedHomicideMax(data: DataPoint[]): number {
   return Math.max(12, Math.ceil((maxVal * 1.15) / 2) * 2);
 }
 
-function loadInitialDatasets(): Record<JurisdictionId, JurisdictionDataset> {
-  const base: Record<JurisdictionId, JurisdictionDataset> = {
-    us: BUNDLED_DATASETS.us,
-    ca: BUNDLED_DATASETS.ca,
-    ny: BUNDLED_DATASETS.ny,
-    tx: BUNDLED_DATASETS.tx,
-  };
+function loadInitialUsDataset(): JurisdictionDataset {
+  const base = BUNDLED_DATASETS.us;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
-    const saved = JSON.parse(raw) as Partial<Record<JurisdictionId, DataPoint[]>>;
-    for (const id of JURISDICTION_ORDER) {
-      const rows = saved[id];
-      if (Array.isArray(rows) && rows.length > 0) {
-        const years = rows
-          .filter(
-            (r) =>
-              r.homicideRate !== null &&
-              r.youngMenPct !== null &&
-              r.hivMortality !== null &&
-              r.covidMortality !== null
-          )
-          .map((r) => r.year);
-        base[id] = {
-          ...base[id],
-          isImported: true,
-          missingDataNotice: undefined,
-          availablePeriod: `Imported CSV (${rows.length} rows · complete: ${formatYearRanges(years)})`,
-          data: rows,
-        };
-      }
+    const saved = JSON.parse(raw) as Partial<Record<string, DataPoint[]>>;
+    const rows = saved.us;
+    if (Array.isArray(rows) && rows.length > 0) {
+      const years = rows
+        .filter(
+          (r) =>
+            r.homicideRate !== null &&
+            r.youngMenPct !== null &&
+            r.hivMortality !== null &&
+            r.covidMortality !== null
+        )
+        .map((r) => r.year);
+      return {
+        ...base,
+        isImported: true,
+        missingDataNotice: undefined,
+        availablePeriod: `Imported CSV (${rows.length} rows · complete: ${formatYearRanges(years)})`,
+        data: rows,
+      };
     }
   } catch {
     // Ignore malformed localStorage entries
@@ -198,10 +186,7 @@ function EditorialAccentRule() {
 }
 
 export default function App() {
-  const [datasets, setDatasets] = useState<Record<JurisdictionId, JurisdictionDataset>>(
-    loadInitialDatasets
-  );
-  const [selectedId, setSelectedId] = useState<JurisdictionId>('us');
+  const [usDataset, setUsDataset] = useState<JurisdictionDataset>(loadInitialUsDataset);
   const [selectedYear, setSelectedYear] = useState<number>(1995);
 
   // Generative Science Commons v0.1 reading mode (defaults to clean Read mode)
@@ -246,36 +231,24 @@ export default function App() {
     limitations: false,
   });
 
-  const comparisons = useMemo<Record<JurisdictionId, NestedModelComparison>>(
-    () => ({
-      us: computeNestedComparison(datasets.us.data),
-      ca: computeNestedComparison(datasets.ca.data),
-      ny: computeNestedComparison(datasets.ny.data),
-      tx: computeNestedComparison(datasets.tx.data),
-    }),
-    [datasets]
+  const usComparison = useMemo(
+    () => computeNestedComparison(usDataset.data),
+    [usDataset.data]
   );
 
   const vietnamSuite = useMemo(
-    () => computeVietnamModelSuite(datasets.us.data, comparisons.us.commonSampleYears),
-    [datasets.us.data, comparisons.us.commonSampleYears]
+    () => computeVietnamModelSuite(usDataset.data, usComparison.commonSampleYears),
+    [usDataset.data, usComparison.commonSampleYears]
   );
 
-  const cumulativeSuites = useMemo<Record<JurisdictionId, CumulativeSuite>>(
-    () => ({
-      us: buildCumulativeSuite('us', datasets.us.data, vietnamSuite.rows),
-      ca: buildCumulativeSuite('ca', datasets.ca.data, []),
-      ny: buildCumulativeSuite('ny', datasets.ny.data, []),
-      tx: buildCumulativeSuite('tx', datasets.tx.data, []),
-    }),
-    [datasets, vietnamSuite.rows]
+  const activeSuite = useMemo<CumulativeSuite>(
+    () => buildCumulativeSuite('us', usDataset.data, vietnamSuite.rows),
+    [usDataset.data, vietnamSuite.rows]
   );
 
-  const activeDataset = datasets[selectedId];
-  const activeSuite = cumulativeSuites[selectedId];
   const sharedHomDomainMax = useMemo(
-    () => computeSharedHomicideMax(activeDataset.data),
-    [activeDataset.data]
+    () => computeSharedHomicideMax(usDataset.data),
+    [usDataset.data]
   );
 
   // Dynamic live OLS model for Section 6 on the EXACT common sample years
@@ -311,51 +284,47 @@ export default function App() {
     return map;
   }, [selectedPredictors.length, activeSuite]);
 
-  const persistImports = (next: Record<JurisdictionId, JurisdictionDataset>) => {
+  const persistUsImport = (next: JurisdictionDataset) => {
     try {
-      const toSave: Partial<Record<JurisdictionId, DataPoint[]>> = {};
-      for (const id of JURISDICTION_ORDER) {
-        if (next[id].isImported) toSave[id] = next[id].data;
+      const existingRaw = window.localStorage.getItem(STORAGE_KEY);
+      const parsed = existingRaw
+        ? (JSON.parse(existingRaw) as Partial<Record<string, DataPoint[]>>)
+        : {};
+      if (next.isImported) {
+        parsed.us = next.data;
+      } else {
+        delete parsed.us;
       }
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
     } catch {
       // Ignore quota errors
     }
   };
 
-  const handleImport = (id: JurisdictionId, rows: DataPoint[]) => {
-    setDatasets((prev) => {
-      const completeYears = rows
-        .filter(
-          (r) =>
-            r.homicideRate !== null &&
-            r.youngMenPct !== null &&
-            r.hivMortality !== null &&
-            r.covidMortality !== null
-        )
-        .map((r) => r.year);
-      const next = {
-        ...prev,
-        [id]: {
-          ...BUNDLED_DATASETS[id],
-          isImported: true,
-          missingDataNotice: undefined,
-          availablePeriod: `Imported CSV (${rows.length} rows · complete: ${formatYearRanges(completeYears)})`,
-          data: rows,
-        },
-      };
-      persistImports(next);
-      return next;
-    });
-    setSelectedId(id);
+  const handleImportUs = (rows: DataPoint[]) => {
+    const completeYears = rows
+      .filter(
+        (r) =>
+          r.homicideRate !== null &&
+          r.youngMenPct !== null &&
+          r.hivMortality !== null &&
+          r.covidMortality !== null
+      )
+      .map((r) => r.year);
+    const next: JurisdictionDataset = {
+      ...BUNDLED_DATASETS.us,
+      isImported: true,
+      missingDataNotice: undefined,
+      availablePeriod: `Imported CSV (${rows.length} rows · complete: ${formatYearRanges(completeYears)})`,
+      data: rows,
+    };
+    setUsDataset(next);
+    persistUsImport(next);
   };
 
-  const handleReset = (id: JurisdictionId) => {
-    setDatasets((prev) => {
-      const next = { ...prev, [id]: BUNDLED_DATASETS[id] };
-      persistImports(next);
-      return next;
-    });
+  const handleResetUs = () => {
+    setUsDataset(BUNDLED_DATASETS.us);
+    persistUsImport(BUNDLED_DATASETS.us);
   };
 
   const toggleDrawer = (id: DrawerId) => {
@@ -436,38 +405,6 @@ export default function App() {
             time.
           </p>
 
-          {/* Quiet inline place selector */}
-          <div
-            className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-[13.5px]"
-            role="tablist"
-            aria-label="Choose United States or a state"
-          >
-            {JURISDICTION_ORDER.map((id, idx) => {
-              const active = id === selectedId;
-              return (
-                <span key={id} className="inline-flex items-center gap-x-3">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelectedId(id)}
-                    className={`pb-0.5 border-b-2 transition-colors whitespace-nowrap ${
-                      active
-                        ? 'border-[#D95D55] text-[#303438] font-medium'
-                        : 'border-transparent text-[#7E8387] hover:text-[#303438]'
-                    }`}
-                  >
-                    {datasets[id].shortName}
-                    {datasets[id].isImported ? '*' : ''}
-                  </button>
-                  {idx < JURISDICTION_ORDER.length - 1 && (
-                    <span className="text-[#DDD7C7]" aria-hidden="true">·</span>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-
           {readingMode === 'collaborate' && (
             <CommonsBanner
               config={HOMICIDE_COMMONS_CONFIG}
@@ -514,7 +451,7 @@ export default function App() {
               <div className="mt-7">
                 <TwoLineChart
                   id="chart-homicide"
-                  ariaLabel={`${activeDataset.name} observed homicide rate`}
+                  ariaLabel="United States observed homicide rate"
                   rows={activeSuite.rows}
                   secondLine="none"
                   homDomainMax={sharedHomDomainMax}
@@ -556,14 +493,13 @@ export default function App() {
               <div className="mt-7">
                 <TwoLineChart
                   id="chart-baby-boom"
-                  ariaLabel={`${activeDataset.name} homicide rate compared with young men aged 15 to 29`}
+                  ariaLabel="United States homicide rate compared with young men aged 15 to 29"
                   rows={activeSuite.rows}
                   secondLine="youngMen"
                   secondBounds={activeSuite.bounds.youngMen}
                   homDomainMax={sharedHomDomainMax}
                   selectedYear={selectedYear}
                   onSelectYear={setSelectedYear}
-                  missingSecondMessage="State demographic series awaits CSV upload"
                 />
               </div>
             </RevealSection>
@@ -592,37 +528,19 @@ export default function App() {
                   The vast majority of veterans came home peacefully. One open hypothesis is that
                   abrupt transition out of unpredictable combat made everyday life harder for a
                   small minority—especially inside a deeply divided country.
-                  {!activeSuite.hasVietnamSeries && (
-                    <>
-                      {' '}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId('us')}
-                        className="text-[#246D78] font-medium underline underline-offset-2"
-                      >
-                        Switch to United States
-                      </button>{' '}
-                      to inspect this curve.
-                    </>
-                  )}
                 </p>
               </div>
               <div className="mt-7">
                 <TwoLineChart
                   id="chart-vietnam"
-                  ariaLabel={`${activeDataset.name} homicide rate compared with net returning Vietnam personnel`}
+                  ariaLabel="United States homicide rate compared with net returning Vietnam personnel"
                   rows={activeSuite.rows}
                   secondLine="vietnam"
                   secondBounds={activeSuite.bounds.vietnamReturning}
                   homDomainMax={sharedHomDomainMax}
                   selectedYear={selectedYear}
                   onSelectYear={setSelectedYear}
-                  highlightSpan={
-                    activeSuite.hasVietnamSeries
-                      ? { start: 1969, end: 1974, label: 'Early 1970s', color: PALETTE.vietnam }
-                      : undefined
-                  }
-                  missingSecondMessage="Annual troop return data is U.S.-only"
+                  highlightSpan={{ start: 1969, end: 1974, label: 'Early 1970s', color: PALETTE.vietnam }}
                 />
               </div>
             </RevealSection>
@@ -660,15 +578,14 @@ export default function App() {
               <div className="mt-7">
                 <TwoLineChart
                   id="chart-hiv"
-                  ariaLabel={`${activeDataset.name} homicide rate compared with HIV/AIDS mortality`}
+                  ariaLabel="United States homicide rate compared with HIV/AIDS mortality"
                   rows={activeSuite.rows}
                   secondLine="hiv"
                   secondBounds={activeSuite.bounds.hiv}
                   homDomainMax={sharedHomDomainMax}
                   selectedYear={selectedYear}
                   onSelectYear={setSelectedYear}
-                  showHivGap={selectedId === 'us'}
-                  missingSecondMessage="State HIV mortality awaits CSV upload"
+                  showHivGap
                 />
               </div>
             </RevealSection>
@@ -705,14 +622,13 @@ export default function App() {
               <div className="mt-7">
                 <TwoLineChart
                   id="chart-covid"
-                  ariaLabel={`${activeDataset.name} homicide rate compared with COVID-19 mortality`}
+                  ariaLabel="United States homicide rate compared with COVID-19 mortality"
                   rows={activeSuite.rows}
                   secondLine="covid"
                   secondBounds={activeSuite.bounds.covid}
                   homDomainMax={sharedHomDomainMax}
                   selectedYear={selectedYear}
                   onSelectYear={setSelectedYear}
-                  missingSecondMessage="State COVID mortality awaits CSV upload"
                 />
               </div>
             </RevealSection>
@@ -778,14 +694,13 @@ export default function App() {
               <div className="mt-5">
                 <TwoLineChart
                   id="chart-combined"
-                  ariaLabel={`${activeDataset.name} observed homicide rate compared with the combined model`}
+                  ariaLabel="United States observed homicide rate compared with the combined model"
                   rows={activeSuite.rows}
                   secondLine="fitted"
                   fittedByYear={liveModel?.fittedByYear ?? meanLine}
                   homDomainMax={sharedHomDomainMax}
                   selectedYear={selectedYear}
                   onSelectYear={setSelectedYear}
-                  missingSecondMessage="Upload state predictors below to compute a state model"
                 />
               </div>
 
@@ -810,15 +725,15 @@ export default function App() {
                 </p>
               ) : (
                 <p className="mt-4 text-[14px] text-[#5C6166]">
-                  Complete state predictor files are not yet bundled for {activeDataset.name}.{' '}
+                  Complete predictor rows are missing from the loaded CSV.{' '}
                   <button
                     type="button"
                     onClick={openMethodImport}
                     className="text-[#246D78] font-medium underline underline-offset-2"
                   >
-                    Import a CSV
-                  </button>{' '}
-                  to fit this model live in your browser.
+                    Import or reset data
+                  </button>
+                  .
                 </p>
               )}
             </RevealSection>
@@ -829,13 +744,11 @@ export default function App() {
         <ScientificDrawers
           openMap={drawers}
           onToggle={toggleDrawer}
-          selectedId={selectedId}
-          datasets={datasets}
-          comparisons={comparisons}
+          dataset={usDataset}
+          comparison={usComparison}
           cumulativeSuite={activeSuite}
-          usCumulativeSuite={cumulativeSuites.us}
-          onImport={handleImport}
-          onReset={handleReset}
+          onImport={handleImportUs}
+          onReset={handleResetUs}
         />
 
         <footer className="mt-12 text-[11.5px] text-[#7E8387] flex flex-wrap items-center justify-between gap-2">
